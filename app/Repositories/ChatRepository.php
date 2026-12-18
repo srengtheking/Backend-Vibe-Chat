@@ -9,8 +9,8 @@ class ChatRepository implements ChatRepositoryInterface
 {
     public function getRecent(int $limit = 50, ?int $groupChatId = null): Collection
     {
-        $query = ChatMessage::with('guest');
-        
+        $query = ChatMessage::with(['guest', 'replyTo']);
+
         if ($groupChatId) {
             $query->where('group_chat_id', $groupChatId);
         } else {
@@ -21,12 +21,19 @@ class ChatRepository implements ChatRepositoryInterface
             ->limit($limit)
             ->get()
             ->reverse()
-            ->values(); // Re-index keys
+            ->values();
     }
 
     public function create(array $data): ChatMessage
     {
         $message = ChatMessage::create($data);
-        return $message->load('guest');
+        return $message->load(['guest', 'replyTo']);
+    }
+
+    public function findByClientId(string $clientId): ?ChatMessage
+    {
+        return ChatMessage::with(['guest', 'replyTo'])
+            ->where('client_id', $clientId)
+            ->first();
     }
 }

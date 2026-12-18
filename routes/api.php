@@ -72,6 +72,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // Chat room messages
     Route::get('/messages', [ChatMessageController::class, 'index']);
     Route::post('/messages', [ChatMessageController::class, 'store']);
+    Route::put('/messages/{message}', [ChatMessageController::class, 'update']);
+    Route::delete('/messages/{message}', [ChatMessageController::class, 'destroy']);
+    Route::post('/messages/{message}/pin', [ChatMessageController::class, 'pin']);
+    Route::delete('/messages/{message}/pin', [ChatMessageController::class, 'unpin']);
 
     // Group Chats
     Route::get('/groups', [\App\Http\Controllers\GroupChatController::class, 'index']);

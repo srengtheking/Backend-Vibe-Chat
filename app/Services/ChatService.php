@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Events\ChatMessageSent;
+use App\Events\MessageDeleted;
+use App\Events\MessagePinned;
+use App\Events\MessageUpdated;
 use App\Models\ChatMessage;
 use App\Models\Guest;
 use App\Repositories\ChatRepositoryInterface;
-use App\Events\ChatMessageSent;
 use Illuminate\Support\Collection;
 
 class ChatService
@@ -26,36 +29,87 @@ class ChatService
 
     public function sendMessage(array $data, Guest $guest, $mediaFile = null): ChatMessage
     {
+        // Idempotency check on client_id (UUID) for offline queue retries
+        if (!empty($data['client_id'])) {
+            $existing = $this->chatRepository->findByClientId($data['client_id']);
+            if ($existing) {
+                return $existing;
+            }
+        }
+
         // Profanity Check (only if content is present)
-        if (isset($data['content']) && !empty($data['content'])) {
+        if (!empty($data['content'])) {
             $this->spamFilter->checkText($data['content'], 'content');
         }
 
         $data['guest_id'] = $guest->id;
 
-        // Process media file if uploaded
         if ($mediaFile) {
             $path = $mediaFile->store('vibechat/chat', config('filesystems.media'));
             $data['media_path'] = $path;
-            
-            // Auto detect or use provided media type
+
             if (!isset($data['media_type'])) {
                 $mime = $mediaFile->getClientMimeType();
                 if (str_contains($mime, 'video')) {
                     $data['media_type'] = 'video';
                 } elseif (str_contains($mime, 'audio') || str_contains($mime, 'octet-stream') || str_contains($mime, 'webm')) {
-                    // media recorders can record as video/webm or audio/webm or octet-stream
                     $data['media_type'] = 'voice';
-                } else {
+                } elseif (str_contains($mime, 'image')) {
                     $data['media_type'] = 'image';
+                } else {
+                    $data['media_type'] = 'file';
                 }
             }
         }
 
         $message = $this->chatRepository->create($data);
 
-        // Broadcast the event
         broadcast(new ChatMessageSent($message))->toOthers();
+
+        return $message;
+    }
+
+    public function updateMessage(ChatMessage $message, string $content): ChatMessage
+    {
+        $this->spamFilter->checkText($content, 'content');
+
+        $message->update([
+            'content' => $content,
+            'edited_at' => now(),
+        ]);
+
+        $message->load(['guest', 'replyTo']);
+        broadcast(new MessageUpdated($message))->toOthers();
+
+        return $message;
+    }
+
+    public function deleteMessage(ChatMessage $message): void
+    {
+        $messageId = $message->id;
+        $groupChatId = $message->group_chat_id;
+
+        $message->delete();
+
+        broadcast(new MessageDeleted($messageId, $groupChatId))->toOthers();
+    }
+
+    public function pinMessage(ChatMessage $message): ChatMessage
+    {
+        $message->update(['pinned_at' => now()]);
+        $message->load(['guest', 'replyTo']);
+
+        broadcast(new MessagePinned($message))->toOthers();
+
+        return $message;
+    }
+
+    public function unpinMessage(ChatMessage $message): ChatMessage
+    {
+        $message->update(['pinned_at' => null]);
+        $message->load(['guest', 'replyTo']);
+
+        broadcast(new MessagePinned($message))->toOthers();
 
         return $message;
     }
