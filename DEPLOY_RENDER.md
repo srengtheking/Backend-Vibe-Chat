@@ -1,3 +1,9 @@
+## Neon migration connections
+
+Render runs php artisan migrate --force before Apache starts. For PostgreSQL, the migrate and migrate:status commands resolve DB_URL or DB_HOST and automatically remove the -pooler suffix on standard Neon endpoints. The web process and queue workers keep their pooled connection. Set DB_MIGRATION_HOST to the direct hostname from the same Neon branch if using a custom endpoint. Keep DB_SSLMODE=require.
+
+If startup reports SQLSTATE 25P02, check Neon's PostgreSQL logs for the first error in the transaction. Verify the direct endpoint, database, role and schema permissions. Retry the normal deploy. Do not run migrate:fresh, reset the schema or delete migration records on a live database.
+
 # Deploying to Render with a Free-Forever Database (Neon / Supabase)
 
 Render's free database expires after **90 days**. To host your database **free forever**, you should use **Neon.tech** or **Supabase.com** (both offer free-forever PostgreSQL plans) and connect it to your Render web app.

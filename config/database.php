@@ -30,6 +30,8 @@ return [
     |
     */
 
+    'migration_host' => env('DB_MIGRATION_HOST'),
+
     'connections' => [
 
         'sqlite' => [
