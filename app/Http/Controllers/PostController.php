@@ -55,7 +55,7 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
         
         $post = $this->postService->createPost($request->only('content','anonymous'), $guest, $mediaFile);
         
-        event(new \App\Events\PostCreated($post->id));return new PostResource($post);
+        \App\Notifications\Activity::mentions($guest,$post->id,$post->content,$post->anonymous);event(new \App\Events\PostCreated($post->id));return new PostResource($post);
     }
 
     /**
@@ -120,6 +120,7 @@ else $likes->delete();
 $p->update(['likes_count'=>$p->likes()->count()]);
 return $p->load('guest','likes');
 });
+if($post->likes->contains('guest_id',$guest->id))\App\Notifications\Activity::send($guest,$post->guest,'reactions','reacted to your post','/posts/'.$post->id);
 event(new \App\Events\ReactionChanged($post->id));return (new PostResource($post))->additional(['liked'=>$post->likes->contains('guest_id',$guest->id),'likes_count'=>$post->likes_count]);
 }
 public function report(Request $request,Post $post){

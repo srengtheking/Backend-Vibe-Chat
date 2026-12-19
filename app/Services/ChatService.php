@@ -29,11 +29,12 @@ class ChatService
 
     public function sendMessage(array $data, Guest $guest, $mediaFile = null): ChatMessage
     {
-        // Idempotency check on client_id (UUID) for offline queue retries
+        if(!empty($data['reply_to_id']))abort_unless(ChatMessage::whereKey($data['reply_to_id'])->where('group_chat_id',$data['group_chat_id']??null)->exists(),422);
+ // Idempotency check on client_id (UUID) for offline queue retries
         if (!empty($data['client_id'])) {
             $existing = $this->chatRepository->findByClientId($data['client_id']);
             if ($existing) {
-                return $existing;
+                abort_unless($existing->guest_id===$guest->id,403);return $existing;
             }
         }
 
@@ -64,7 +65,10 @@ class ChatService
 
         $message = $this->chatRepository->create($data);
 
-        broadcast(new ChatMessageSent($message))->toOthers();
+        if($message->group_chat_id){
+foreach($message->groupChat->members as $member)\App\Notifications\Activity::send($guest,$member,'messages','sent a group message','/chat?room='.$message->group_chat_id);
+}
+broadcast(new ChatMessageSent($message))->toOthers();
 
         return $message;
     }

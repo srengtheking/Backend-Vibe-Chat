@@ -122,7 +122,7 @@ $data['reply_to_id']=$parent->id;
 $message = DirectMessage::create($data);
         $message->load(['sender', 'receiver']);
 
-        // Broadcast to receiver
+        \App\Notifications\Activity::send($guest,$message->receiver,'messages','sent you a message','/chat?dm='.$guest->id);
         broadcast(new \App\Events\DirectMessageSent($message))->toOthers();
 
         return response()->json([

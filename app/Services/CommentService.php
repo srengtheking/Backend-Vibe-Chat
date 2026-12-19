@@ -33,14 +33,11 @@ class CommentService
 
         $comment = $this->commentRepository->create($data);
 
-        // Fetch post to check post author
-        $post = \App\Models\Post::find($comment->post_id);
-        
-        // Dispatch real-time notification to the post author if someone else commented!
-        if ($post && $post->guest_id !== $guest->id) {
-            broadcast(new \App\Events\CommentNotification($post->guest_id, $comment))->toOthers();
-        }
 
+$url='/posts/'.$comment->post_id;
+\App\Notifications\Activity::send($guest,$comment->post->guest,'comments','commented on your post',$url);
+if($comment->parent_id)\App\Notifications\Activity::send($guest,$comment->parent->guest,'comments','replied to your comment',$url);
+\App\Notifications\Activity::mentions($guest,$comment->post_id,$comment->content);
         return $comment;
     }
 

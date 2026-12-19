@@ -51,7 +51,17 @@ Route::middleware('auth:sanctum')->group(function () {
     // Register Broadcast Routes under /api/broadcasting/auth
     Broadcast::routes();
 
-    // Guest Profile
+    Route::controller(\App\Http\Controllers\InboxController::class)->middleware('throttle:120,1,inbox')->group(function(){
+Route::get('notifications','index');
+Route::get('notifications/unread-count','count');
+Route::post('notifications/{id}/read','read')->whereUuid('id');
+Route::post('notifications/read-all','all');
+Route::match(['get','put'],'notifications/settings','settings');
+Route::post('push/subscribe','push');
+Route::patch('push/visibility','push');
+Route::delete('push/unsubscribe','push');
+});
+// Guest Profile
     Route::get('/guest', [GuestController::class, 'show']);
     Route::put('/guest', [GuestController::class, 'update']);
 
