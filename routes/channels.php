@@ -42,3 +42,6 @@ Broadcast::channel('direct-chat.{guestId}', function ($user, $guestId) {
 Broadcast::channel('call-signal.{id1}.{id2}', function ($user, $id1, $id2) {
     return (int) $user->id === (int) $id1 || (int) $user->id === (int) $id2;
 });
+
+Broadcast::channel('user.{id}',fn($user,$id)=>$user->id===(int)$id);
+Broadcast::channel('online',fn($user)=>$user->only('id','nickname','avatar_url','is_admin'));

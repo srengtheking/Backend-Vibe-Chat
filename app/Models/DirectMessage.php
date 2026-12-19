@@ -8,9 +8,13 @@ use Illuminate\Support\Facades\Storage;
 
 class DirectMessage extends Model
 {
-    use HasFactory;
+    use HasFactory,\Illuminate\Database\Eloquent\SoftDeletes;
+public function parent(){return $this->belongsTo(self::class,'reply_to_id');}
+public function replyData(){
+return $this->parent?['id'=>$this->parent->id,'content'=>$this->parent->content,'nickname'=>$this->parent->sender->nickname]:null;
+}
 
-    protected $fillable = [
+    protected $fillable = ['reply_to_id','edited_at','pinned_at',
         'sender_id',
         'receiver_id',
         'content',

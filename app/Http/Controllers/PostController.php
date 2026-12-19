@@ -55,7 +55,7 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
         
         $post = $this->postService->createPost($request->only('content','anonymous'), $guest, $mediaFile);
         
-        return new PostResource($post);
+        event(new \App\Events\PostCreated($post->id));return new PostResource($post);
     }
 
     /**
@@ -84,7 +84,7 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
 
         $updatedPost = $this->postService->updatePost($post, $request->validated());
         
-        return new PostResource($updatedPost);
+        event(new \App\Events\PostUpdated($post->id));return new PostResource($updatedPost);
     }
 
     /**
@@ -99,7 +99,7 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
-        $this->postService->deletePost($post);
+        $this->postService->deletePost($post);event(new \App\Events\PostDeleted($post->id));
 
         return response()->json(['message' => 'Post deleted successfully.']);
     }
@@ -120,7 +120,7 @@ else $likes->delete();
 $p->update(['likes_count'=>$p->likes()->count()]);
 return $p->load('guest','likes');
 });
-return (new PostResource($post))->additional(['liked'=>$post->likes->contains('guest_id',$guest->id),'likes_count'=>$post->likes_count]);
+event(new \App\Events\ReactionChanged($post->id));return (new PostResource($post))->additional(['liked'=>$post->likes->contains('guest_id',$guest->id),'likes_count'=>$post->likes_count]);
 }
 public function report(Request $request,Post $post){
 \DB::table('post_reports')->insertOrIgnore(['guest_id'=>$request->user()->id,'post_id'=>$post->id,'created_at'=>now()]);

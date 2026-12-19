@@ -88,6 +88,7 @@ Route::post('/comments/{comment}/like',[CommentController::class,'like'])->middl
     Route::post('/groups/{group}/requests/{request}/handle', [\App\Http\Controllers\GroupChatController::class, 'handleRequest']);
 
     // Direct Messages
+Route::match(['put','delete','post'],'/direct-messages/{message}/action',[\App\Http\Controllers\DirectMessageController::class,'action'])->middleware('throttle:60,1,dm');
     Route::get('/direct-messages/conversations', [\App\Http\Controllers\DirectMessageController::class, 'conversations']);
     Route::get('/direct-messages/{receiverId}', [\App\Http\Controllers\DirectMessageController::class, 'index']);
     Route::post('/direct-messages', [\App\Http\Controllers\DirectMessageController::class, 'store']);

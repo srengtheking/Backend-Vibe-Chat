@@ -22,21 +22,20 @@ class DirectMessageController extends Controller
             ->where('is_read', false)
             ->update(['is_read' => true]);
 
-        $messages = DirectMessage::with(['sender', 'receiver'])
+        $messages = DirectMessage::with(['sender', 'receiver','parent.sender'])
             ->where(function ($q) use ($guestId, $receiverId) {
                 $q->where('sender_id', $guestId)->where('receiver_id', $receiverId);
             })
             ->orWhere(function ($q) use ($guestId, $receiverId) {
                 $q->where('sender_id', $receiverId)->where('receiver_id', $guestId);
             })
-            ->orderBy('created_at', 'asc')
-            ->take(100)
-            ->get();
+            ->orderByDesc('id')
+            ->take(100)->get()->reverse()->values();
 
         return response()->json([
             'data' => $messages->map(function ($msg) {
                 return [
-                    'id' => $msg->id,
+                    'id' => $msg->id,'reply_to'=>$msg->replyData(),'pinned_at'=>$msg->pinned_at,'edited_at'=>$msg->edited_at,
                     'sender_id' => $msg->sender_id,
                     'receiver_id' => $msg->receiver_id,
                     'content' => $msg->content,
@@ -62,10 +61,23 @@ class DirectMessageController extends Controller
     /**
      * Post a new direct message.
      */
-    public function store(Request $request)
+    public function action(Request $request,DirectMessage $message){
+$action=match($request->method()){'PUT'=>'update','DELETE'=>'delete',default=>'pin'};
+\Gate::authorize($action,$message);
+if($action==='delete')$message->delete();
+elseif($action==='pin')$message->update(['pinned_at'=>$message->pinned_at?null:now()]);
+else{
+$data=$request->validate(['content'=>'required|string|max:500']);
+app(\App\Services\SpamFilterService::class)->checkText($data['content'],'content');
+$message->update($data+['edited_at'=>now()]);
+}
+event(new \App\Events\DirectChanged($message->id,$message->sender_id,$message->receiver_id));
+return response()->noContent();
+}
+public function store(Request $request)
     {
         $request->validate([
-            'receiver_id' => 'required|integer|exists:guests,id',
+            'reply_to_id'=>'nullable|integer','receiver_id' => 'required|integer|exists:guests,id',
             'content' => 'required_without:media|nullable|string|max:500',
             'media' => 'nullable|file|max:20480',
             'media_type' => 'nullable|string|in:voice,image,video',
@@ -102,7 +114,12 @@ class DirectMessageController extends Controller
             }
         }
 
-        $message = DirectMessage::create($data);
+        if($request->reply_to_id){
+$parent=DirectMessage::findOrFail($request->reply_to_id);
+abort_unless(($parent->sender_id==$guest->id&&$parent->receiver_id==$receiverId)||($parent->receiver_id==$guest->id&&$parent->sender_id==$receiverId),403);
+$data['reply_to_id']=$parent->id;
+}
+$message = DirectMessage::create($data);
         $message->load(['sender', 'receiver']);
 
         // Broadcast to receiver

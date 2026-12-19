@@ -35,7 +35,7 @@ class CommentController extends Controller
         if($request->parent_id)abort_unless(Comment::whereKey($request->parent_id)->where('post_id',$request->post_id)->whereNull('parent_id')->exists(),422);
 $comment = $this->commentService->createComment($request->validated(), $guest);
         
-        return new CommentResource($comment);
+        event(new \App\Events\CommentCreated($comment->post_id));return new CommentResource($comment);
     }
 
     /**
@@ -46,11 +46,11 @@ abort_unless($comment->guest_id===$request->user()->id,403);
 $data=$request->validate(['content'=>'required|string|max:500']);
 app(\App\Services\SpamFilterService::class)->checkText($data['content'],'content');
 $comment->update($data);
-return new CommentResource($comment->load('guest'));
+event(new \App\Events\CommentCreated($comment->post_id));return new CommentResource($comment->load('guest'));
 }
 public function like(Request $request,Comment $comment){
 $comment->fans()->toggle([$request->user()->id]);
-return new CommentResource($comment->load('guest'));
+event(new \App\Events\CommentCreated($comment->post_id));return new CommentResource($comment->load('guest'));
 }
 public function destroy(Request $request, Comment $comment)
     {
@@ -61,7 +61,7 @@ public function destroy(Request $request, Comment $comment)
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
-        $this->commentService->deleteComment($comment);
+        $this->commentService->deleteComment($comment);event(new \App\Events\CommentDeleted($comment->post_id));
 
         return response()->json(['message' => 'Comment deleted successfully.']);
     }

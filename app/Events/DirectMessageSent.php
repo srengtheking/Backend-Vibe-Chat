@@ -41,7 +41,7 @@ class DirectMessageSent implements ShouldBroadcast
     public function broadcastWith(): array
     {
         return [
-            'id' => $this->message->id,
+            'id' => $this->message->id,'reply_to'=>$this->message->replyData(),
             'sender_id' => $this->message->sender_id,
             'receiver_id' => $this->message->receiver_id,
             'content' => $this->message->content,

@@ -41,6 +41,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::policy(ChatMessage::class, MessagePolicy::class);
+        Gate::policy(\App\Models\DirectMessage::class,MessagePolicy::class);Gate::policy(ChatMessage::class, MessagePolicy::class);
     }
 }

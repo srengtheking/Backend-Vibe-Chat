@@ -19,7 +19,7 @@ class Guest extends Authenticatable
         'is_admin',
     ];
 
-    protected $hidden = [
+    protected $hidden = ['guest_token',
         'password',
     ];
 

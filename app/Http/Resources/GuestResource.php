@@ -14,7 +14,7 @@ class GuestResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'guest_token' => $this->guest_token,
+            
             'nickname' => $this->nickname,
             'avatar_url' => $this->avatar_url ?: 'https://api.dicebear.com/7.x/adventurer/svg?seed=' . urlencode($this->nickname),
             'is_admin' => $this->is_admin,
