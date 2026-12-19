@@ -40,3 +40,13 @@ services:
         value: ypCSd7IA_BrE_CR4ZgwUAcGWHog
       - key: CLOUDINARY_PREFIX
         value: vibechat
+      - key: BROADCAST_CONNECTION
+        value: pusher
+      - key: PUSHER_APP_ID
+        value: "2221176"
+      - key: PUSHER_APP_KEY
+        value: a8818ca28bdabacc03b4
+      - key: PUSHER_APP_SECRET
+        value: 5fd3beb3485a16e37dc8
+      - key: PUSHER_APP_CLUSTER
+        value: ap1

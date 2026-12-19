@@ -52,6 +52,7 @@ git push origin main
    * `DB_DATABASE`: Paste your Database name (`neondb` or `postgres`)
    * `DB_USERNAME`: Paste your Username
    * `DB_PASSWORD`: Paste your Database password
+   * `PUSHER_APP_SECRET`: Enter the app secret from your Pusher dashboard
 6. Click **Apply**. Render will build and deploy your app.
 
 ---
