@@ -6,6 +6,7 @@ use App\Events\ChatMessageSent;
 use App\Events\MessageDeleted;
 use App\Events\MessagePinned;
 use App\Events\MessageUpdated;
+use App\Jobs\NotifyGroup;
 use App\Models\ChatMessage;
 use App\Models\Guest;
 use App\Repositories\ChatRepositoryInterface;
@@ -14,6 +15,7 @@ use Illuminate\Support\Collection;
 class ChatService
 {
     protected ChatRepositoryInterface $chatRepository;
+
     protected SpamFilterService $spamFilter;
 
     public function __construct(ChatRepositoryInterface $chatRepository, SpamFilterService $spamFilter)
@@ -29,17 +31,21 @@ class ChatService
 
     public function sendMessage(array $data, Guest $guest, $mediaFile = null): ChatMessage
     {
-        if(!empty($data['reply_to_id']))abort_unless(ChatMessage::whereKey($data['reply_to_id'])->where('group_chat_id',$data['group_chat_id']??null)->exists(),422);
- // Idempotency check on client_id (UUID) for offline queue retries
-        if (!empty($data['client_id'])) {
+        if (! empty($data['reply_to_id'])) {
+            abort_unless(ChatMessage::whereKey($data['reply_to_id'])->where('group_chat_id', $data['group_chat_id'] ?? null)->exists(), 422);
+        }
+        // Idempotency check on client_id (UUID) for offline queue retries
+        if (! empty($data['client_id'])) {
             $existing = $this->chatRepository->findByClientId($data['client_id']);
             if ($existing) {
-                abort_unless($existing->guest_id===$guest->id,403);return $existing;
+                abort_unless($existing->guest_id === $guest->id, 403);
+
+                return $existing;
             }
         }
 
         // Profanity Check (only if content is present)
-        if (!empty($data['content'])) {
+        if (! empty($data['content'])) {
             $this->spamFilter->checkText($data['content'], 'content');
         }
 
@@ -49,7 +55,7 @@ class ChatService
             $path = $mediaFile->store('vibechat/chat', config('filesystems.media'));
             $data['media_path'] = $path;
 
-            if (!isset($data['media_type'])) {
+            if (! isset($data['media_type'])) {
                 $mime = $mediaFile->getClientMimeType();
                 if (str_contains($mime, 'video')) {
                     $data['media_type'] = 'video';
@@ -65,10 +71,10 @@ class ChatService
 
         $message = $this->chatRepository->create($data);
 
-        if($message->group_chat_id){
-foreach($message->groupChat->members as $member)\App\Notifications\Activity::send($guest,$member,'messages','sent a group message','/chat?room='.$message->group_chat_id);
-}
-broadcast(new ChatMessageSent($message))->toOthers();
+        if ($message->group_chat_id) {
+            NotifyGroup::dispatch($message->id);
+        }
+        broadcast(new ChatMessageSent($message))->toOthers();
 
         return $message;
     }

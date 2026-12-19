@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\DirectChanged;
+use App\Events\DirectMessageSent;
 use App\Models\DirectMessage;
 use App\Models\Guest;
+use App\Notifications\Activity;
+use App\Services\SpamFilterService;
 use Illuminate\Http\Request;
 
 class DirectMessageController extends Controller
@@ -22,7 +26,7 @@ class DirectMessageController extends Controller
             ->where('is_read', false)
             ->update(['is_read' => true]);
 
-        $messages = DirectMessage::with(['sender', 'receiver','parent.sender'])
+        $messages = DirectMessage::with(['sender', 'receiver', 'parent.sender'])
             ->where(function ($q) use ($guestId, $receiverId) {
                 $q->where('sender_id', $guestId)->where('receiver_id', $receiverId);
             })
@@ -35,13 +39,13 @@ class DirectMessageController extends Controller
         return response()->json([
             'data' => $messages->map(function ($msg) {
                 return [
-                    'id' => $msg->id,'reply_to'=>$msg->replyData(),'pinned_at'=>$msg->pinned_at,'edited_at'=>$msg->edited_at,
+                    'id' => $msg->id, 'reply_to' => $msg->replyData(), 'pinned_at' => $msg->pinned_at, 'edited_at' => $msg->edited_at,
                     'sender_id' => $msg->sender_id,
                     'receiver_id' => $msg->receiver_id,
                     'content' => $msg->content,
                     'media_url' => $msg->media_url,
                     'media_type' => $msg->media_type,
-                    'is_read' => (bool)$msg->is_read,
+                    'is_read' => (bool) $msg->is_read,
                     'created_at' => $msg->created_at->toIso8601String(),
                     'sender' => [
                         'id' => $msg->sender->id,
@@ -54,30 +58,37 @@ class DirectMessageController extends Controller
                         'avatar_url' => $msg->receiver->avatar_url,
                     ],
                 ];
-            })
+            }),
         ]);
     }
 
     /**
      * Post a new direct message.
      */
-    public function action(Request $request,DirectMessage $message){
-$action=match($request->method()){'PUT'=>'update','DELETE'=>'delete',default=>'pin'};
-\Gate::authorize($action,$message);
-if($action==='delete')$message->delete();
-elseif($action==='pin')$message->update(['pinned_at'=>$message->pinned_at?null:now()]);
-else{
-$data=$request->validate(['content'=>'required|string|max:500']);
-app(\App\Services\SpamFilterService::class)->checkText($data['content'],'content');
-$message->update($data+['edited_at'=>now()]);
-}
-event(new \App\Events\DirectChanged($message->id,$message->sender_id,$message->receiver_id));
-return response()->noContent();
-}
-public function store(Request $request)
+    public function action(Request $request, DirectMessage $message)
+    {
+        $action = match ($request->method()) {
+            'PUT' => 'update','DELETE' => 'delete',default => 'pin'
+        };
+        \Gate::authorize($action, $message);
+        if ($action === 'delete') {
+            $message->delete();
+        } elseif ($action === 'pin') {
+            $message->update(['pinned_at' => $message->pinned_at ? null : now()]);
+        } else {
+            $data = $request->validate(['content' => 'required|string|max:500']);
+            app(SpamFilterService::class)->checkText($data['content'], 'content');
+            $message->update($data + ['edited_at' => now()]);
+        }
+        event(new DirectChanged($message->id, $message->sender_id, $message->receiver_id));
+
+        return response()->noContent();
+    }
+
+    public function store(Request $request)
     {
         $request->validate([
-            'reply_to_id'=>'nullable|integer','receiver_id' => 'required|integer|exists:guests,id',
+            'reply_to_id' => 'nullable|integer', 'receiver_id' => 'required|integer|exists:guests,id',
             'content' => 'required_without:media|nullable|string|max:500',
             'media' => 'nullable|file|max:20480',
             'media_type' => 'nullable|string|in:voice,image,video',
@@ -90,20 +101,20 @@ public function store(Request $request)
 
         // Profanity Check
         if ($content) {
-            $spamFilter = app(\App\Services\SpamFilterService::class);
+            $spamFilter = app(SpamFilterService::class);
             $spamFilter->checkText($content, 'content');
         }
 
         $data = [
             'sender_id' => $guest->id,
-            'receiver_id' => (int)$receiverId,
+            'receiver_id' => (int) $receiverId,
             'content' => $content,
         ];
 
         if ($mediaFile) {
             $path = $mediaFile->store('vibechat/direct_messages', config('filesystems.media'));
             $data['media_path'] = $path;
-            
+
             $mime = $mediaFile->getClientMimeType();
             if (str_contains($mime, 'video')) {
                 $data['media_type'] = 'video';
@@ -114,16 +125,16 @@ public function store(Request $request)
             }
         }
 
-        if($request->reply_to_id){
-$parent=DirectMessage::findOrFail($request->reply_to_id);
-abort_unless(($parent->sender_id==$guest->id&&$parent->receiver_id==$receiverId)||($parent->receiver_id==$guest->id&&$parent->sender_id==$receiverId),403);
-$data['reply_to_id']=$parent->id;
-}
-$message = DirectMessage::create($data);
+        if ($request->reply_to_id) {
+            $parent = DirectMessage::findOrFail($request->reply_to_id);
+            abort_unless(($parent->sender_id == $guest->id && $parent->receiver_id == $receiverId) || ($parent->receiver_id == $guest->id && $parent->sender_id == $receiverId), 403);
+            $data['reply_to_id'] = $parent->id;
+        }
+        $message = DirectMessage::create($data);
         $message->load(['sender', 'receiver']);
 
-        \App\Notifications\Activity::send($guest,$message->receiver,'messages','sent you a message','/chat?dm='.$guest->id);
-        broadcast(new \App\Events\DirectMessageSent($message))->toOthers();
+        Activity::send($guest, $message->receiver, 'messages', 'sent you a message', '/chat?dm='.$guest->id);
+        broadcast(new DirectMessageSent($message))->toOthers();
 
         return response()->json([
             'data' => [
@@ -133,7 +144,7 @@ $message = DirectMessage::create($data);
                 'content' => $message->content,
                 'media_url' => $message->media_url,
                 'media_type' => $message->media_type,
-                'is_read' => (bool)$message->is_read,
+                'is_read' => (bool) $message->is_read,
                 'created_at' => $message->created_at->toIso8601String(),
                 'sender' => [
                     'id' => $message->sender->id,
@@ -145,7 +156,7 @@ $message = DirectMessage::create($data);
                     'nickname' => $message->receiver->nickname,
                     'avatar_url' => $message->receiver->avatar_url,
                 ],
-            ]
+            ],
         ]);
     }
 
@@ -158,7 +169,7 @@ $message = DirectMessage::create($data);
 
         $senderIds = DirectMessage::where('receiver_id', $guestId)->pluck('sender_id')->toArray();
         $receiverIds = DirectMessage::where('sender_id', $guestId)->pluck('receiver_id')->toArray();
-        
+
         $participantIds = array_unique(array_merge($senderIds, $receiverIds));
 
         $participants = Guest::whereIn('id', $participantIds)
@@ -171,8 +182,8 @@ $message = DirectMessage::create($data);
             })->orWhere(function ($q) use ($guestId, $participant) {
                 $q->where('sender_id', $participant->id)->where('receiver_id', $guestId);
             })
-            ->orderBy('created_at', 'desc')
-            ->first();
+                ->orderBy('created_at', 'desc')
+                ->first();
 
             $unreadCount = DirectMessage::where('sender_id', $participant->id)
                 ->where('receiver_id', $guestId)

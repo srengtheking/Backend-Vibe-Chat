@@ -4,13 +4,15 @@ namespace App\Services;
 
 use App\Models\Comment;
 use App\Models\Guest;
+use App\Notifications\Activity;
 use App\Repositories\CommentRepositoryInterface;
-use Illuminate\Support\Collection;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 class CommentService
 {
     protected CommentRepositoryInterface $commentRepository;
+
     protected SpamFilterService $spamFilter;
 
     public function __construct(CommentRepositoryInterface $commentRepository, SpamFilterService $spamFilter)
@@ -33,11 +35,13 @@ class CommentService
 
         $comment = $this->commentRepository->create($data);
 
+        $url = '/posts/'.$comment->post_id;
+        Activity::send($guest, $comment->post->guest, 'comments', 'commented on your post', $url);
+        if ($comment->parent_id) {
+            Activity::send($guest, $comment->parent->guest, 'comments', 'replied to your comment', $url);
+        }
+        Activity::mentions($guest, $comment->post_id, $comment->content);
 
-$url='/posts/'.$comment->post_id;
-\App\Notifications\Activity::send($guest,$comment->post->guest,'comments','commented on your post',$url);
-if($comment->parent_id)\App\Notifications\Activity::send($guest,$comment->parent->guest,'comments','replied to your comment',$url);
-\App\Notifications\Activity::mentions($guest,$comment->post_id,$comment->content);
         return $comment;
     }
 

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Post;
 use App\Models\Guest;
+use App\Models\Post;
 use App\Repositories\PostRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -11,6 +11,7 @@ use Illuminate\Support\Collection;
 class PostService
 {
     protected PostRepositoryInterface $postRepository;
+
     protected SpamFilterService $spamFilter;
 
     public function __construct(PostRepositoryInterface $postRepository, SpamFilterService $spamFilter)
@@ -32,7 +33,7 @@ class PostService
     public function createPost(array $data, Guest $guest, $mediaFile = null): Post
     {
         // Profanity Check (only if content is present)
-        if (isset($data['content']) && !empty($data['content'])) {
+        if (isset($data['content']) && ! empty($data['content'])) {
             $this->spamFilter->checkText($data['content'], 'content');
         }
 
@@ -43,8 +44,9 @@ class PostService
         if ($mediaFile) {
             $path = $mediaFile->store('vibechat/posts', config('filesystems.media'));
             $data['media_path'] = $path;
-            
-            $mime = $mediaFile->getClientMimeType();
+
+            $data['gallery'] = array_map(fn ($file) => $file->store('vibechat/posts', config('filesystems.media')), $data['gallery'] ?? []);
+            $mime = $mediaFile->getMimeType();
             $data['media_type'] = str_contains($mime, 'video') ? 'video' : 'image';
         }
 
@@ -54,7 +56,7 @@ class PostService
     public function updatePost(Post $post, array $data): Post
     {
         // Profanity Check
-        if (isset($data['content']) && !empty($data['content'])) {
+        if (isset($data['content']) && ! empty($data['content'])) {
             $this->spamFilter->checkText($data['content'], 'content');
         }
 

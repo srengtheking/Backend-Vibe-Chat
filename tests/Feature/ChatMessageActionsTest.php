@@ -21,7 +21,7 @@ class ChatMessageActionsTest extends TestCase
     {
         Event::fake([MessageUpdated::class]);
 
-        $author = Guest::create([
+        $author = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'alice',
             'password' => bcrypt('secret123'),
             'nickname' => 'Alice',
@@ -51,12 +51,12 @@ class ChatMessageActionsTest extends TestCase
 
     public function test_non_author_cannot_update_message(): void
     {
-        $author = Guest::create([
+        $author = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'alice',
             'password' => bcrypt('secret123'),
             'nickname' => 'Alice',
         ]);
-        $other = Guest::create([
+        $other = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'bob',
             'password' => bcrypt('secret123'),
             'nickname' => 'Bob',
@@ -77,7 +77,7 @@ class ChatMessageActionsTest extends TestCase
     {
         Event::fake([MessageDeleted::class]);
 
-        $author = Guest::create([
+        $author = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'alice',
             'password' => bcrypt('secret123'),
             'nickname' => 'Alice',
@@ -99,12 +99,12 @@ class ChatMessageActionsTest extends TestCase
 
     public function test_non_author_cannot_delete_message(): void
     {
-        $author = Guest::create([
+        $author = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'alice',
             'password' => bcrypt('secret123'),
             'nickname' => 'Alice',
         ]);
-        $other = Guest::create([
+        $other = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'bob',
             'password' => bcrypt('secret123'),
             'nickname' => 'Bob',
@@ -124,7 +124,7 @@ class ChatMessageActionsTest extends TestCase
     {
         Event::fake([MessagePinned::class]);
 
-        $author = Guest::create([
+        $author = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'alice',
             'password' => bcrypt('secret123'),
             'nickname' => 'Alice',
@@ -149,7 +149,7 @@ class ChatMessageActionsTest extends TestCase
 
     public function test_reply_to_deleted_message_returns_message_deleted_placeholder(): void
     {
-        $author = Guest::create([
+        $author = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'alice',
             'password' => bcrypt('secret123'),
             'nickname' => 'Alice',
@@ -176,7 +176,7 @@ class ChatMessageActionsTest extends TestCase
 
     public function test_store_message_is_idempotent_on_client_id(): void
     {
-        $author = Guest::create([
+        $author = Guest::create(['guest_token' => (string) Str::uuid(),
             'username' => 'alice',
             'password' => bcrypt('secret123'),
             'nickname' => 'Alice',

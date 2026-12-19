@@ -20,8 +20,10 @@ class CreatePostRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'anonymous'=>'sometimes|boolean','content' => 'required_without:media|nullable|string|min:3|max:1000',
-            'media' => 'nullable|file|mimes:jpeg,png,jpg,gif,mp4,mov,avi|max:10240',
+            'anonymous' => 'sometimes|boolean', 'content' => 'required_without:media|nullable|string|min:3|max:1000',
+            'gallery' => 'sometimes|array|max:3',
+            'gallery.*' => 'required|image|mimes:jpeg,png,jpg,gif|max:10240',
+            'media' => $this->hasFile('gallery') ? 'required|image|mimes:jpeg,png,jpg,gif|max:10240' : 'nullable|file|mimes:jpeg,png,jpg,gif,mp4,mov,avi|max:10240',
         ];
     }
 }

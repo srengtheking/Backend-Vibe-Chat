@@ -16,7 +16,7 @@ class CommentResource extends JsonResource
             'id' => $this->id,
             'post_id' => $this->post_id,
             'parent_id' => $this->parent_id,
-            'liked'=>$this->fans->contains($request->user()),'likes_count'=>$this->fans->count(),'content' => $this->content,
+            'liked' => $this->fans->contains($request->user()), 'likes_count' => $this->fans->count(), 'content' => $this->content,
             'guest' => new GuestResource($this->whenLoaded('guest')),
             'replies' => CommentResource::collection($this->whenLoaded('replies')),
             'created_at' => $this->created_at->toIso8601String(),

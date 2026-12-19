@@ -3,7 +3,6 @@
 namespace App\Events;
 
 use App\Models\DirectMessage;
-use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -30,8 +29,8 @@ class DirectMessageSent implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('direct-chat.' . $this->message->receiver_id),
-            new PrivateChannel('direct-chat.' . $this->message->sender_id),
+            new PrivateChannel('direct-chat.'.$this->message->receiver_id),
+            new PrivateChannel('direct-chat.'.$this->message->sender_id),
         ];
     }
 
@@ -41,13 +40,13 @@ class DirectMessageSent implements ShouldBroadcast
     public function broadcastWith(): array
     {
         return [
-            'id' => $this->message->id,'reply_to'=>$this->message->replyData(),
+            'id' => $this->message->id, 'reply_to' => $this->message->replyData(),
             'sender_id' => $this->message->sender_id,
             'receiver_id' => $this->message->receiver_id,
             'content' => $this->message->content,
             'media_url' => $this->message->media_url,
             'media_type' => $this->message->media_type,
-            'is_read' => (bool)$this->message->is_read,
+            'is_read' => (bool) $this->message->is_read,
             'created_at' => $this->message->created_at->toIso8601String(),
             'sender' => [
                 'id' => $this->message->sender->id,

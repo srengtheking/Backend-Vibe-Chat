@@ -9,24 +9,30 @@ use Laravel\Sanctum\HasApiTokens;
 class Guest extends Authenticatable
 {
     use HasApiTokens, HasFactory,\Illuminate\Notifications\Notifiable;
-public const DEFAULTS=['reactions'=>true,'comments'=>true,'mentions'=>true,'messages'=>true,'mute_all'=>false];
-public function enabled($type){$prefs=($this->preferences??[])+self::DEFAULTS;return !$prefs['mute_all']&&$prefs[$type];}
 
+    public const DEFAULTS = ['reactions' => true, 'comments' => true, 'mentions' => true, 'messages' => true, 'mute_all' => false];
+
+    public function enabled($type)
+    {
+        $prefs = ($this->preferences ?? []) + self::DEFAULTS;
+
+        return ! $prefs['mute_all'] && $prefs[$type];
+    }
 
     protected $fillable = [
         'username',
         'password',
         'guest_token',
-        'nickname','bio',
+        'nickname', 'bio',
         'avatar_url',
         'is_admin',
     ];
 
-    protected $hidden = ['guest_token','preferences',
+    protected $hidden = ['guest_token', 'preferences',
         'password',
     ];
 
-    protected $casts = ['preferences'=>'array',
+    protected $casts = ['preferences' => 'array',
         'is_admin' => 'boolean',
         'password' => 'hashed',
     ];

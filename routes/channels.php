@@ -11,11 +11,12 @@ Broadcast::channel('chat', function ($user) {
             'is_admin' => (bool) $user->is_admin,
         ];
     }
+
     return null;
 });
 
 Broadcast::channel('group-chat.{groupId}', function ($user, $groupId) {
-    $isMember = \DB::table('group_chat_members')
+    $isMember = DB::table('group_chat_members')
         ->where('group_chat_id', (int) $groupId)
         ->where('guest_id', $user->id)
         ->exists();
@@ -28,6 +29,7 @@ Broadcast::channel('group-chat.{groupId}', function ($user, $groupId) {
             'is_admin' => (bool) $user->is_admin,
         ];
     }
+
     return null;
 });
 
@@ -43,5 +45,5 @@ Broadcast::channel('call-signal.{id1}.{id2}', function ($user, $id1, $id2) {
     return (int) $user->id === (int) $id1 || (int) $user->id === (int) $id2;
 });
 
-Broadcast::channel('user.{id}',fn($user,$id)=>$user->id===(int)$id);
-Broadcast::channel('online',fn($user)=>$user->only('id','nickname','avatar_url','is_admin'));
+Broadcast::channel('user.{id}', fn ($user, $id) => $user->id === (int) $id);
+Broadcast::channel('online', fn ($user) => $user->only('id', 'nickname', 'avatar_url', 'is_admin'));

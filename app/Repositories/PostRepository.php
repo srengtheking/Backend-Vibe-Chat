@@ -2,9 +2,9 @@
 
 namespace App\Repositories;
 
-use App\Models\Post;
 use App\Models\Guest;
 use App\Models\Like;
+use App\Models\Post;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -19,9 +19,9 @@ class PostRepository implements PostRepositoryInterface
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('content', 'like', "%{$search}%")
-                  ->orWhere(fn($query)=>$query->where('anonymous',false)->whereHas('guest', function ($gQ) use ($search) {
-                      $gQ->where('nickname', 'like', "%{$search}%");
-                  }));
+                    ->orWhere(fn ($query) => $query->where('anonymous', false)->whereHas('guest', function ($gQ) use ($search) {
+                        $gQ->where('nickname', 'like', "%{$search}%");
+                    }));
             });
         }
 
@@ -43,12 +43,14 @@ class PostRepository implements PostRepositoryInterface
     public function create(array $data): Post
     {
         $post = Post::create($data);
+
         return $post->load(['guest', 'likes'])->loadCount('comments');
     }
 
     public function update(Post $post, array $data): Post
     {
         $post->update($data);
+
         return $post->load(['guest', 'likes'])->loadCount('comments');
     }
 
@@ -71,6 +73,7 @@ class PostRepository implements PostRepositoryInterface
         if ($like) {
             $like->delete();
             $post->decrement('likes_count');
+
             return false; // unliked
         } else {
             Like::create([
@@ -78,6 +81,7 @@ class PostRepository implements PostRepositoryInterface
                 'guest_id' => $guest->id,
             ]);
             $post->increment('likes_count');
+
             return true; // liked
         }
     }

@@ -3,8 +3,8 @@
 namespace App\Policies;
 
 use App\Models\ChatMessage;
-use App\Models\Guest;
 use App\Models\DirectMessage;
+use App\Models\Guest;
 use App\Repositories\GroupChatRepositoryInterface;
 
 class MessagePolicy
@@ -14,7 +14,7 @@ class MessagePolicy
      */
     public function update(Guest $guest, ChatMessage|DirectMessage $message): bool
     {
-        return (int) $guest->id === (int) ($message->guest_id??$message->sender_id);
+        return (int) $guest->id === (int) ($message->guest_id ?? $message->sender_id);
     }
 
     /**
@@ -22,7 +22,7 @@ class MessagePolicy
      */
     public function delete(Guest $guest, ChatMessage|DirectMessage $message): bool
     {
-        return (int) $guest->id === (int) ($message->guest_id??$message->sender_id);
+        return (int) $guest->id === (int) ($message->guest_id ?? $message->sender_id);
     }
 
     /**
@@ -30,8 +30,10 @@ class MessagePolicy
      */
     public function pin(Guest $guest, ChatMessage|DirectMessage $message): bool
     {
-        if($message instanceof DirectMessage)return in_array($guest->id,[$message->sender_id,$message->receiver_id],true);
-if (!$message->group_chat_id) {
+        if ($message instanceof DirectMessage) {
+            return in_array($guest->id, [$message->sender_id, $message->receiver_id], true);
+        }
+        if (! $message->group_chat_id) {
             return true;
         }
 

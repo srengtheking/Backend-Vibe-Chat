@@ -23,7 +23,7 @@ class RegisterGuestRequest extends FormRequest
             'username' => 'required|string|min:3|max:20|unique:guests,username',
             'password' => 'required|string|min:6',
             'nickname' => 'required|string|min:3|max:20',
-            'avatar_url' => 'nullable|string',
+            'avatar_url' => 'nullable|string|max:2048',
         ];
     }
 }

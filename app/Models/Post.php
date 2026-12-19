@@ -9,8 +9,10 @@ class Post extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'anonymous','guest_id',
+    protected $casts = ['gallery' => 'array', 'anonymous' => 'boolean'];
+
+    protected $fillable = ['gallery',
+        'anonymous', 'guest_id',
         'content',
         'likes_count',
         'media_path',

@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\PostCreated;
+use App\Events\PostDeleted;
+use App\Events\PostUpdated;
+use App\Events\ReactionChanged;
 use App\Http\Requests\CreatePostRequest;
 use App\Http\Requests\UpdatePostRequest;
 use App\Http\Resources\PostResource;
 use App\Models\Post;
+use App\Notifications\Activity;
 use App\Services\PostService;
 use Illuminate\Http\Request;
 
@@ -23,14 +28,14 @@ class PostController extends Controller
      */
     public function index(Request $request)
     {
-        $request->validate(['search'=>'nullable|string|max:100','per_page'=>'integer|min:1|max:50','cursor'=>'nullable|string|max:512']);
-$search = $request->query('search');
-if($request->boolean('stream')){
-return PostResource::collection(Post::with(['guest','likes'])->withCount('comments')->when($search,fn($q)=>$q->where('content','like',"%$search%"))->latest('id')->cursorPaginate(10));
-}
+        $request->validate(['search' => 'nullable|string|max:100', 'per_page' => 'integer|min:1|max:50', 'cursor' => 'nullable|string|max:512']);
+        $search = $request->query('search');
+        if ($request->boolean('stream')) {
+            return PostResource::collection(Post::with(['guest', 'likes'])->withCount('comments')->when($search, fn ($q) => $q->where('content', 'like', "%$search%"))->latest('id')->cursorPaginate(10));
+        }
         $perPage = $request->query('per_page', 10);
         $posts = $this->postService->getPaginatedPosts($perPage, $search);
-        
+
         return PostResource::collection($posts);
     }
 
@@ -39,9 +44,10 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
      */
     public function trending(Request $request)
     {
+        $request->validate(['limit' => 'integer|min:1|max:30']);
         $limit = $request->query('limit', 5);
         $posts = $this->postService->getTrendingPosts($limit);
-        
+
         return PostResource::collection($posts);
     }
 
@@ -52,10 +58,13 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
     {
         $guest = $request->user();
         $mediaFile = $request->file('media');
-        
-        $post = $this->postService->createPost($request->only('content','anonymous'), $guest, $mediaFile);
-        
-        \App\Notifications\Activity::mentions($guest,$post->id,$post->content,$post->anonymous);event(new \App\Events\PostCreated($post->id));return new PostResource($post);
+
+        $post = $this->postService->createPost($request->only('content', 'anonymous', 'gallery'), $guest, $mediaFile);
+
+        Activity::mentions($guest, $post->id, $post->content, $post->anonymous);
+        event(new PostCreated($post->id));
+
+        return new PostResource($post);
     }
 
     /**
@@ -64,9 +73,10 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
     public function show($id)
     {
         $post = $this->postService->getPostById($id);
-        if (!$post) {
+        if (! $post) {
             return response()->json(['error' => 'Post not found.'], 404);
         }
+
         return new PostResource($post);
     }
 
@@ -75,16 +85,13 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
      */
     public function update(UpdatePostRequest $request, Post $post)
     {
-        $guest = $request->user();
-        
-        // Authorization: only owners or admins can update
-        if ($post->guest_id !== $guest->id && !$guest->is_admin) {
-            return response()->json(['error' => 'Unauthorized.'], 403);
-        }
+        \Gate::authorize('update', $post);
 
         $updatedPost = $this->postService->updatePost($post, $request->validated());
-        
-        event(new \App\Events\PostUpdated($post->id));return new PostResource($updatedPost);
+
+        event(new PostUpdated($post->id));
+
+        return new PostResource($updatedPost);
     }
 
     /**
@@ -92,14 +99,10 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
      */
     public function destroy(Request $request, Post $post)
     {
-        $guest = $request->user();
+        \Gate::authorize('delete', $post);
 
-        // Authorization: only owners or admins can delete
-        if ($post->guest_id !== $guest->id && !$guest->is_admin) {
-            return response()->json(['error' => 'Unauthorized.'], 403);
-        }
-
-        $this->postService->deletePost($post);event(new \App\Events\PostDeleted($post->id));
+        $this->postService->deletePost($post);
+        event(new PostDeleted($post->id));
 
         return response()->json(['message' => 'Post deleted successfully.']);
     }
@@ -110,21 +113,32 @@ return PostResource::collection(Post::with(['guest','likes'])->withCount('commen
     public function toggleLike(Request $request, Post $post)
     {
         $guest = $request->user();
-$request->validate(['reaction'=>'sometimes|nullable|in:Like,Love,Care,Haha,Wow,Sad,Angry']);
-$post=\DB::transaction(function()use($guest,$post,$request){
-$p=Post::lockForUpdate()->findOrFail($post->id);
-$likes=$p->likes()->where('guest_id',$guest->id);
-$type=$request->has('reaction')?$request->reaction:($likes->exists()?null:'Like');
-if($type)$p->likes()->updateOrCreate(['guest_id'=>$guest->id],['reaction'=>$type]);
-else $likes->delete();
-$p->update(['likes_count'=>$p->likes()->count()]);
-return $p->load('guest','likes');
-});
-if($post->likes->contains('guest_id',$guest->id))\App\Notifications\Activity::send($guest,$post->guest,'reactions','reacted to your post','/posts/'.$post->id);
-event(new \App\Events\ReactionChanged($post->id));return (new PostResource($post))->additional(['liked'=>$post->likes->contains('guest_id',$guest->id),'likes_count'=>$post->likes_count]);
-}
-public function report(Request $request,Post $post){
-\DB::table('post_reports')->insertOrIgnore(['guest_id'=>$request->user()->id,'post_id'=>$post->id,'created_at'=>now()]);
-return response()->noContent();
-}
+        $request->validate(['reaction' => 'sometimes|nullable|in:Like,Love,Care,Haha,Wow,Sad,Angry']);
+        $post = \DB::transaction(function () use ($guest, $post, $request) {
+            $p = Post::lockForUpdate()->findOrFail($post->id);
+            $likes = $p->likes()->where('guest_id', $guest->id);
+            $type = $request->has('reaction') ? $request->reaction : ($likes->exists() ? null : 'Like');
+            if ($type) {
+                $p->likes()->updateOrCreate(['guest_id' => $guest->id], ['reaction' => $type]);
+            } else {
+                $likes->delete();
+            }
+            $p->update(['likes_count' => $p->likes()->count()]);
+
+            return $p->load('guest', 'likes');
+        });
+        if ($post->likes->contains('guest_id', $guest->id)) {
+            Activity::send($guest, $post->guest, 'reactions', 'reacted to your post', '/posts/'.$post->id);
+        }
+        event(new ReactionChanged($post->id));
+
+        return (new PostResource($post))->additional(['liked' => $post->likes->contains('guest_id', $guest->id), 'likes_count' => $post->likes_count]);
+    }
+
+    public function report(Request $request, Post $post)
+    {
+        \DB::table('post_reports')->insertOrIgnore(['guest_id' => $request->user()->id, 'post_id' => $post->id, 'created_at' => now()]);
+
+        return response()->noContent();
+    }
 }

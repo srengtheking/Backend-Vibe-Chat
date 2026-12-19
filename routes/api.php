@@ -3,65 +3,70 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\ChatMessageController;
 use App\Http\Controllers\CommentController;
+use App\Http\Controllers\DirectMessageController;
+use App\Http\Controllers\GroupChatController;
 use App\Http\Controllers\GuestController;
+use App\Http\Controllers\InboxController;
 use App\Http\Controllers\PostController;
-use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Route;
 
 // Public Endpoints
 Route::get('/health', function () {
     return response()->json(['status' => 'alive', 'timestamp' => now()]);
 });
-Route::post('/guest', [GuestController::class, 'store']);
-Route::post('/login', [GuestController::class, 'login']);
+Route::post('/guest', [GuestController::class, 'store'])->middleware('throttle:10,1,register');
+Route::post('/login', [GuestController::class, 'login'])->middleware('throttle:10,1,signin');
 
 // Deployment helper routes (accessible via /api/deploy/{action})
 Route::get('/deploy/{action}', function ($action) {
-    if (request('key') !== 'deploy123') {
-        return response('Unauthorized: Invalid key parameter. Use ?key=deploy123', 403);
+    if (! request()->user('sanctum')?->is_admin) {
+        return response('Administrator access required.', 403);
     }
 
     try {
         switch ($action) {
             case 'migrate':
-                \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+                Artisan::call('migrate', ['--force' => true]);
                 break;
             case 'storage-link':
-                \Illuminate\Support\Facades\Artisan::call('storage:link');
+                Artisan::call('storage:link');
                 break;
             case 'cache':
-                \Illuminate\Support\Facades\Artisan::call('config:cache');
-                \Illuminate\Support\Facades\Artisan::call('route:cache');
-                \Illuminate\Support\Facades\Artisan::call('view:cache');
+                Artisan::call('config:cache');
+                Artisan::call('route:cache');
+                Artisan::call('view:cache');
                 break;
             case 'clear':
-                \Illuminate\Support\Facades\Artisan::call('optimize:clear');
+                Artisan::call('optimize:clear');
                 break;
             default:
-                return "Unknown action. Available actions: migrate, storage-link, cache, clear";
+                return 'Unknown action. Available actions: migrate, storage-link, cache, clear';
         }
-        return "Action '$action' executed successfully:\n\n" . \Illuminate\Support\Facades\Artisan::output();
-    } catch (\Exception $e) {
-        return "Error executing '$action':\n\n" . $e->getMessage();
+
+        return "Action '$action' executed successfully:\n\n".Artisan::output();
+    } catch (Exception $e) {
+        return "Error executing '$action':\n\n".$e->getMessage();
     }
 });
 
 // Authenticated Endpoints (Sanctum)
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'can:participate'])->group(function () {
     // Register Broadcast Routes under /api/broadcasting/auth
     Broadcast::routes();
 
-    Route::controller(\App\Http\Controllers\InboxController::class)->middleware('throttle:120,1,inbox')->group(function(){
-Route::get('notifications','index');
-Route::get('notifications/unread-count','count');
-Route::post('notifications/{id}/read','read')->whereUuid('id');
-Route::post('notifications/read-all','all');
-Route::match(['get','put'],'notifications/settings','settings');
-Route::post('push/subscribe','push');
-Route::patch('push/visibility','push');
-Route::delete('push/unsubscribe','push');
-});
-// Guest Profile
+    Route::controller(InboxController::class)->middleware('throttle:120,1,inbox')->group(function () {
+        Route::get('notifications', 'index');
+        Route::get('notifications/unread-count', 'count');
+        Route::post('notifications/{id}/read', 'read')->whereUuid('id');
+        Route::post('notifications/read-all', 'all');
+        Route::match(['get', 'put'], 'notifications/settings', 'settings');
+        Route::post('push/subscribe', 'push');
+        Route::patch('push/visibility', 'push');
+        Route::delete('push/unsubscribe', 'push');
+    });
+    // Guest Profile
     Route::get('/guest', [GuestController::class, 'show']);
     Route::put('/guest', [GuestController::class, 'update']);
 
@@ -69,17 +74,17 @@ Route::delete('push/unsubscribe','push');
     Route::get('/posts', [PostController::class, 'index']);
     Route::get('/posts/trending', [PostController::class, 'trending']);
     Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:10,1,post');
-    Route::get('/posts/{id}', [PostController::class, 'show']);
+    Route::get('/posts/{id}', [PostController::class, 'show'])->whereNumber('id');
     Route::put('/posts/{post}', [PostController::class, 'update']);
     Route::delete('/posts/{post}', [PostController::class, 'destroy']);
     Route::post('/posts/{post}/like', [PostController::class, 'toggleLike'])->middleware('throttle:60,1,react');
-Route::post('/posts/{post}/report',[PostController::class,'report'])->middleware('throttle:10,1,report');
+    Route::post('/posts/{post}/report', [PostController::class, 'report'])->middleware('throttle:10,1,report');
 
     // Comments
-    Route::get('/comments/{postId}', [CommentController::class, 'index']);
+    Route::get('/comments/{postId}', [CommentController::class, 'index'])->whereNumber('postId');
     Route::post('/comments', [CommentController::class, 'store'])->middleware('throttle:30,1,comment');
-Route::put('/comments/{comment}',[CommentController::class,'update'])->middleware('throttle:30,1,edit');
-Route::post('/comments/{comment}/like',[CommentController::class,'like'])->middleware('throttle:60,1,clike');
+    Route::put('/comments/{comment}', [CommentController::class, 'update'])->middleware('throttle:30,1,edit');
+    Route::post('/comments/{comment}/like', [CommentController::class, 'like'])->middleware('throttle:60,1,clike');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
 
     // Chat room messages
@@ -91,25 +96,25 @@ Route::post('/comments/{comment}/like',[CommentController::class,'like'])->middl
     Route::delete('/messages/{message}/pin', [ChatMessageController::class, 'unpin']);
 
     // Group Chats
-    Route::get('/groups', [\App\Http\Controllers\GroupChatController::class, 'index']);
-    Route::post('/groups', [\App\Http\Controllers\GroupChatController::class, 'store']);
-    Route::post('/groups/{groupId}/join', [\App\Http\Controllers\GroupChatController::class, 'join']);
-    Route::get('/groups/{group}/requests', [\App\Http\Controllers\GroupChatController::class, 'getRequests']);
-    Route::post('/groups/{group}/requests/{request}/handle', [\App\Http\Controllers\GroupChatController::class, 'handleRequest']);
+    Route::get('/groups', [GroupChatController::class, 'index']);
+    Route::post('/groups', [GroupChatController::class, 'store']);
+    Route::post('/groups/{groupId}/join', [GroupChatController::class, 'join']);
+    Route::get('/groups/{group}/requests', [GroupChatController::class, 'getRequests']);
+    Route::post('/groups/{group}/requests/{request}/handle', [GroupChatController::class, 'handleRequest']);
 
     // Direct Messages
-Route::match(['put','delete','post'],'/direct-messages/{message}/action',[\App\Http\Controllers\DirectMessageController::class,'action'])->middleware('throttle:60,1,dm');
-    Route::get('/direct-messages/conversations', [\App\Http\Controllers\DirectMessageController::class, 'conversations']);
-    Route::get('/direct-messages/{receiverId}', [\App\Http\Controllers\DirectMessageController::class, 'index']);
-    Route::post('/direct-messages', [\App\Http\Controllers\DirectMessageController::class, 'store']);
+    Route::match(['put', 'delete', 'post'], '/direct-messages/{message}/action', [DirectMessageController::class, 'action'])->middleware('throttle:60,1,dm');
+    Route::get('/direct-messages/conversations', [DirectMessageController::class, 'conversations']);
+    Route::get('/direct-messages/{receiverId}', [DirectMessageController::class, 'index']);
+    Route::post('/direct-messages', [DirectMessageController::class, 'store']);
 
     // Public Profiles
-    Route::get('/people',[GuestController::class,'search'])->middleware('throttle:60,1,search');
-Route::get('/guests/{id}', [\App\Http\Controllers\GuestController::class, 'getPublicProfile']);
-    Route::get('/guests/{id}/posts', [\App\Http\Controllers\GuestController::class, 'getPublicPosts']);
+    Route::get('/people', [GuestController::class, 'search'])->middleware('throttle:60,1,search');
+    Route::get('/guests/{id}', [GuestController::class, 'getPublicProfile']);
+    Route::get('/guests/{id}/posts', [GuestController::class, 'getPublicPosts']);
 
     // Admin Promotion & Dashboard
-    Route::post('/admin/auth', [AdminController::class, 'auth']);
+    Route::post('/admin/auth', [AdminController::class, 'auth'])->middleware('throttle:5,1,admin');
     Route::get('/admin/stats', [AdminController::class, 'stats']);
     Route::get('/admin/posts', [AdminController::class, 'posts']);
     Route::get('/admin/comments', [AdminController::class, 'comments']);

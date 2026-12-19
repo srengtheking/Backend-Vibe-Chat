@@ -20,8 +20,8 @@ class UpdateProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'bio'=>'nullable|string|max:200','nickname' => 'required|string|min:3|max:20',
-            'avatar_url' => 'nullable|string',
+            'bio' => 'nullable|string|max:200', 'nickname' => 'required|string|min:3|max:20',
+            'avatar_url' => 'nullable|string|max:2048',
         ];
     }
 }

@@ -3,9 +3,23 @@
 namespace App\Providers;
 
 use App\Models\ChatMessage;
+use App\Models\DirectMessage;
+use App\Models\Guest;
 use App\Policies\MessagePolicy;
+use App\Repositories\ChatRepository;
+use App\Repositories\ChatRepositoryInterface;
+use App\Repositories\CommentRepository;
+use App\Repositories\CommentRepositoryInterface;
+use App\Repositories\GroupChatRepository;
+use App\Repositories\GroupChatRepositoryInterface;
+use App\Repositories\GuestRepository;
+use App\Repositories\GuestRepositoryInterface;
+use App\Repositories\PostRepository;
+use App\Repositories\PostRepositoryInterface;
+use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Minishlink\WebPush\WebPush;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -14,25 +28,26 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(WebPush::class, fn () => new WebPush(['VAPID' => config('services.vapid')], [], new Client(['timeout' => 10, 'allow_redirects' => false])));
         $this->app->bind(
-            \App\Repositories\GuestRepositoryInterface::class,
-            \App\Repositories\GuestRepository::class
+            GuestRepositoryInterface::class,
+            GuestRepository::class
         );
         $this->app->bind(
-            \App\Repositories\PostRepositoryInterface::class,
-            \App\Repositories\PostRepository::class
+            PostRepositoryInterface::class,
+            PostRepository::class
         );
         $this->app->bind(
-            \App\Repositories\CommentRepositoryInterface::class,
-            \App\Repositories\CommentRepository::class
+            CommentRepositoryInterface::class,
+            CommentRepository::class
         );
         $this->app->bind(
-            \App\Repositories\ChatRepositoryInterface::class,
-            \App\Repositories\ChatRepository::class
+            ChatRepositoryInterface::class,
+            ChatRepository::class
         );
         $this->app->bind(
-            \App\Repositories\GroupChatRepositoryInterface::class,
-            \App\Repositories\GroupChatRepository::class
+            GroupChatRepositoryInterface::class,
+            GroupChatRepository::class
         );
     }
 
@@ -41,6 +56,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::policy(\App\Models\DirectMessage::class,MessagePolicy::class);Gate::policy(ChatMessage::class, MessagePolicy::class);
+        Gate::policy(DirectMessage::class, MessagePolicy::class);
+        Gate::define('participate', fn ($user) => $user instanceof Guest);
+        Gate::policy(ChatMessage::class, MessagePolicy::class);
     }
 }
