@@ -17,7 +17,7 @@ public function enabled($type){$prefs=($this->preferences??[])+self::DEFAULTS;re
         'username',
         'password',
         'guest_token',
-        'nickname',
+        'nickname','bio',
         'avatar_url',
         'is_admin',
     ];

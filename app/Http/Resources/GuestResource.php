@@ -13,7 +13,7 @@ class GuestResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
+            'id' => $this->id,'bio'=>$this->bio,
             
             'nickname' => $this->nickname,
             'avatar_url' => $this->avatar_url ?: 'https://api.dicebear.com/7.x/adventurer/svg?seed=' . urlencode($this->nickname),

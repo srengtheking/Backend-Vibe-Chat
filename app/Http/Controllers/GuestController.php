@@ -94,7 +94,11 @@ class GuestController extends Controller
     /**
      * Fetch public profile statistics for a guest.
      */
-    public function getPublicProfile($id)
+    public function search(Request $r){
+$q=$r->validate(['q'=>'required|string|max:100'])['q'];
+return Guest::where('nickname','like',"%$q%")->orWhere('username','like',"%$q%")->orderBy('nickname')->limit(30)->get(['id','nickname','avatar_url','username']);
+}
+public function getPublicProfile($id)
     {
         $guest = Guest::withCount(['posts'=>fn($q)=>$q->where('anonymous',false)])->findOrFail((int)$id);
         return response()->json([
@@ -103,7 +107,7 @@ class GuestController extends Controller
                 'nickname' => $guest->nickname,
                 'avatar_url' => $guest->avatar_url,
                 'created_at' => $guest->created_at->toIso8601String(),
-                'posts_count' => $guest->posts_count,
+                'bio'=>$guest->bio,'posts_count' => $guest->posts_count,
             ]
         ]);
     }
@@ -116,7 +120,7 @@ class GuestController extends Controller
         $perPage = $request->query('per_page', 10);
         $posts = \App\Models\Post::with(['guest', 'likes'])
             ->withCount('comments')
-            ->where('anonymous',false)->where('guest_id', (int)$id)
+            ->when($request->boolean('photos'),fn($q)=>$q->where('media_type','image'))->where('anonymous',false)->where('guest_id', (int)$id)
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
 

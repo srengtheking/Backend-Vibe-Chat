@@ -104,7 +104,8 @@ Route::match(['put','delete','post'],'/direct-messages/{message}/action',[\App\H
     Route::post('/direct-messages', [\App\Http\Controllers\DirectMessageController::class, 'store']);
 
     // Public Profiles
-    Route::get('/guests/{id}', [\App\Http\Controllers\GuestController::class, 'getPublicProfile']);
+    Route::get('/people',[GuestController::class,'search'])->middleware('throttle:60,1,search');
+Route::get('/guests/{id}', [\App\Http\Controllers\GuestController::class, 'getPublicProfile']);
     Route::get('/guests/{id}/posts', [\App\Http\Controllers\GuestController::class, 'getPublicPosts']);
 
     // Admin Promotion & Dashboard
