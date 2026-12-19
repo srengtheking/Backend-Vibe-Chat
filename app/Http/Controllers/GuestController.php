@@ -96,7 +96,7 @@ class GuestController extends Controller
      */
     public function getPublicProfile($id)
     {
-        $guest = Guest::withCount('posts')->findOrFail((int)$id);
+        $guest = Guest::withCount(['posts'=>fn($q)=>$q->where('anonymous',false)])->findOrFail((int)$id);
         return response()->json([
             'data' => [
                 'id' => $guest->id,
@@ -116,7 +116,7 @@ class GuestController extends Controller
         $perPage = $request->query('per_page', 10);
         $posts = \App\Models\Post::with(['guest', 'likes'])
             ->withCount('comments')
-            ->where('guest_id', (int)$id)
+            ->where('anonymous',false)->where('guest_id', (int)$id)
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
 

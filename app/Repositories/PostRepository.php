@@ -19,9 +19,9 @@ class PostRepository implements PostRepositoryInterface
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('content', 'like', "%{$search}%")
-                  ->orWhereHas('guest', function ($gQ) use ($search) {
+                  ->orWhere(fn($query)=>$query->where('anonymous',false)->whereHas('guest', function ($gQ) use ($search) {
                       $gQ->where('nickname', 'like', "%{$search}%");
-                  });
+                  }));
             });
         }
 

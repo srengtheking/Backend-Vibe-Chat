@@ -23,7 +23,11 @@ class PostController extends Controller
      */
     public function index(Request $request)
     {
-        $search = $request->query('search');
+        $request->validate(['search'=>'nullable|string|max:100','per_page'=>'integer|min:1|max:50','cursor'=>'nullable|string|max:512']);
+$search = $request->query('search');
+if($request->boolean('stream')){
+return PostResource::collection(Post::with(['guest','likes'])->withCount('comments')->when($search,fn($q)=>$q->where('content','like',"%$search%"))->latest('id')->cursorPaginate(10));
+}
         $perPage = $request->query('per_page', 10);
         $posts = $this->postService->getPaginatedPosts($perPage, $search);
         
@@ -49,7 +53,7 @@ class PostController extends Controller
         $guest = $request->user();
         $mediaFile = $request->file('media');
         
-        $post = $this->postService->createPost($request->only('content'), $guest, $mediaFile);
+        $post = $this->postService->createPost($request->only('content','anonymous'), $guest, $mediaFile);
         
         return new PostResource($post);
     }
@@ -106,11 +110,20 @@ class PostController extends Controller
     public function toggleLike(Request $request, Post $post)
     {
         $guest = $request->user();
-        $isLiked = $this->postService->toggleLikePost($post, $guest);
-
-        return response()->json([
-            'liked' => $isLiked,
-            'likes_count' => $post->fresh()->likes_count,
-        ]);
-    }
+$request->validate(['reaction'=>'sometimes|nullable|in:Like,Love,Care,Haha,Wow,Sad,Angry']);
+$post=\DB::transaction(function()use($guest,$post,$request){
+$p=Post::lockForUpdate()->findOrFail($post->id);
+$likes=$p->likes()->where('guest_id',$guest->id);
+$type=$request->has('reaction')?$request->reaction:($likes->exists()?null:'Like');
+if($type)$p->likes()->updateOrCreate(['guest_id'=>$guest->id],['reaction'=>$type]);
+else $likes->delete();
+$p->update(['likes_count'=>$p->likes()->count()]);
+return $p->load('guest','likes');
+});
+return (new PostResource($post))->additional(['liked'=>$post->likes->contains('guest_id',$guest->id),'likes_count'=>$post->likes_count]);
+}
+public function report(Request $request,Post $post){
+\DB::table('post_reports')->insertOrIgnore(['guest_id'=>$request->user()->id,'post_id'=>$post->id,'created_at'=>now()]);
+return response()->noContent();
+}
 }

@@ -58,11 +58,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Posts
     Route::get('/posts', [PostController::class, 'index']);
     Route::get('/posts/trending', [PostController::class, 'trending']);
-    Route::post('/posts', [PostController::class, 'store']);
+    Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:10,1,post');
     Route::get('/posts/{id}', [PostController::class, 'show']);
     Route::put('/posts/{post}', [PostController::class, 'update']);
     Route::delete('/posts/{post}', [PostController::class, 'destroy']);
-    Route::post('/posts/{post}/like', [PostController::class, 'toggleLike']);
+    Route::post('/posts/{post}/like', [PostController::class, 'toggleLike'])->middleware('throttle:60,1,react');
+Route::post('/posts/{post}/report',[PostController::class,'report'])->middleware('throttle:10,1,report');
 
     // Comments
     Route::get('/comments/{postId}', [CommentController::class, 'index']);

@@ -10,7 +10,7 @@ class Post extends Model
     use HasFactory;
 
     protected $fillable = [
-        'guest_id',
+        'anonymous','guest_id',
         'content',
         'likes_count',
         'media_path',

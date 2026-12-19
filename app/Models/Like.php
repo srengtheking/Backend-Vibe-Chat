@@ -10,7 +10,7 @@ class Like extends Model
     use HasFactory;
 
     protected $fillable = [
-        'post_id',
+        'reaction','post_id',
         'guest_id',
     ];
 
