@@ -22,7 +22,7 @@ class CommentController extends Controller
      */
     public function index($postId)
     {
-        $comments = $this->commentService->getCommentsByPost($postId);
+        $comments = Comment::with('guest','fans','replies')->where('post_id',$postId)->whereNull('parent_id')->latest('id')->cursorPaginate(10);
         return CommentResource::collection($comments);
     }
 
@@ -32,7 +32,8 @@ class CommentController extends Controller
     public function store(CreateCommentRequest $request)
     {
         $guest = $request->user();
-        $comment = $this->commentService->createComment($request->validated(), $guest);
+        if($request->parent_id)abort_unless(Comment::whereKey($request->parent_id)->where('post_id',$request->post_id)->whereNull('parent_id')->exists(),422);
+$comment = $this->commentService->createComment($request->validated(), $guest);
         
         return new CommentResource($comment);
     }
@@ -40,7 +41,18 @@ class CommentController extends Controller
     /**
      * Delete a comment.
      */
-    public function destroy(Request $request, Comment $comment)
+    public function update(Request $request,Comment $comment){
+abort_unless($comment->guest_id===$request->user()->id,403);
+$data=$request->validate(['content'=>'required|string|max:500']);
+app(\App\Services\SpamFilterService::class)->checkText($data['content'],'content');
+$comment->update($data);
+return new CommentResource($comment->load('guest'));
+}
+public function like(Request $request,Comment $comment){
+$comment->fans()->toggle([$request->user()->id]);
+return new CommentResource($comment->load('guest'));
+}
+public function destroy(Request $request, Comment $comment)
     {
         $guest = $request->user();
 

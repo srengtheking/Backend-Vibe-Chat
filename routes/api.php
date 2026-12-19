@@ -67,7 +67,9 @@ Route::post('/posts/{post}/report',[PostController::class,'report'])->middleware
 
     // Comments
     Route::get('/comments/{postId}', [CommentController::class, 'index']);
-    Route::post('/comments', [CommentController::class, 'store']);
+    Route::post('/comments', [CommentController::class, 'store'])->middleware('throttle:30,1,comment');
+Route::put('/comments/{comment}',[CommentController::class,'update'])->middleware('throttle:30,1,edit');
+Route::post('/comments/{comment}/like',[CommentController::class,'like'])->middleware('throttle:60,1,clike');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
 
     // Chat room messages
