@@ -4,7 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
+use App\Support\ChatMedia;
 use Illuminate\Support\Str;
 
 class ChatMessageResource extends JsonResource
@@ -42,7 +42,7 @@ class ChatMessageResource extends JsonResource
             'group_chat_id' => $this->group_chat_id,
             'reply_to_id' => $this->reply_to_id,
             'reply_to' => $replyToPayload,
-            'media_url' => $this->media_path ? Storage::disk(config('filesystems.media'))->url($this->media_path) : null,
+            'media_url' => ChatMedia::url($this->media_path, $this->media_type),
             'media_type' => $this->media_type,
             'pinned_at' => $this->pinned_at?->toIso8601String(),
             'edited_at' => $this->edited_at?->toIso8601String(),

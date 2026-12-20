@@ -127,10 +127,11 @@ class PostController extends Controller
 
             return $p->load('guest', 'likes');
         });
+        // The write has committed. Report delivery failures independently of the saved reaction.
         if ($post->likes->contains('guest_id', $guest->id)) {
-            Activity::send($guest, $post->guest, 'reactions', 'reacted to your post', '/posts/'.$post->id);
+            rescue(fn () => Activity::send($guest, $post->guest, 'reactions', 'reacted to your post', '/posts/'.$post->id));
         }
-        event(new ReactionChanged($post->id));
+        rescue(fn () => event(new ReactionChanged($post->id)));
 
         return (new PostResource($post))->additional(['liked' => $post->likes->contains('guest_id', $guest->id), 'likes_count' => $post->likes_count]);
     }

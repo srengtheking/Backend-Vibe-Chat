@@ -54,7 +54,10 @@ Route::get('/deploy/{action}', function ($action) {
 // Authenticated Endpoints (Sanctum)
 Route::middleware(['auth:sanctum', 'can:participate'])->group(function () {
     // Register Broadcast Routes under /api/broadcasting/auth
-    Broadcast::routes();
+    Broadcast::routes(['middleware' => ['auth:sanctum']]);
+    Route::get('calls/ice', [\App\Http\Controllers\CallController::class, 'ice'])->middleware('throttle:30,1,ice');
+    Route::post('calls/{recipient}', \App\Http\Controllers\CallController::class)->middleware('throttle:30,1,calls');
+    Route::get('push/key', fn () => ['key' => config('services.vapid.privateKey') ? config('services.vapid.publicKey') : null]);
 
     Route::controller(InboxController::class)->middleware('throttle:120,1,inbox')->group(function () {
         Route::get('notifications', 'index');

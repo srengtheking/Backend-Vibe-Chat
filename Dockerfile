@@ -2,14 +2,14 @@ FROM php:8.2-apache
 
 # Install system dependencies and PostgreSQL PDO extension
 RUN apt-get update && apt-get install -y \
-    libpq-dev \
+    libpq-dev libgmp-dev \
     zip \
     unzip \
     git \
-    && docker-php-ext-install pdo pdo_pgsql
+    && docker-php-ext-install pdo pdo_pgsql gmp pcntl
 
 # Enable Apache mod_rewrite
-RUN a2enmod rewrite
+RUN a2enmod rewrite && printf 'upload_max_filesize=20M\npost_max_size=22M\n' > "$PHP_INI_DIR/conf.d/uploads.ini"
 
 # Copy custom Apache virtual host configuration
 COPY apache-vhost.conf /etc/apache2/sites-available/000-default.conf
@@ -37,5 +37,5 @@ RUN php artisan storage:link
 # Expose port 80
 EXPOSE 80
 
-CMD ["sh", "-c", "php artisan migrate --force && (php ping.php &) && apache2-foreground"]
+CMD ["sh", "start-render.sh"]
 

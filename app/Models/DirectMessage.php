@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
+use App\Support\ChatMedia;
 
 class DirectMessage extends Model
 {
@@ -46,6 +46,6 @@ class DirectMessage extends Model
      */
     public function getMediaUrlAttribute()
     {
-        return $this->media_path ? Storage::disk(config('filesystems.media'))->url($this->media_path) : null;
+        return ChatMedia::url($this->media_path, $this->media_type);
     }
 }

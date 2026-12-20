@@ -86,3 +86,15 @@ To ensure it never sleeps and starts up immediately even after system maintenanc
 2. Create a new monitor pointing to:
    👉 **`https://your-render-url.onrender.com/api/health`** (the Laravel API health check route)
 3. Set the interval to every **10 minutes**.
+
+## Realtime messages, browser push and calls
+
+The Docker entrypoint migrates the database, starts a supervised database queue worker and launches Apache. Leave the Docker command override empty. Use QUEUE_CONNECTION=database and BROADCAST_CONNECTION=pusher. Confirm the frontend Pusher key and cluster match the service. Check Render logs for worker errors and inspect failed jobs with php artisan queue:failed. A sleeping service cannot process jobs until it wakes up.
+
+Keep APP_KEY, DB_PASSWORD, CLOUDINARY_URL, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET and PUSHER_APP_SECRET in Render environment settings. Rotate previously committed secrets. Coordinate Laravel key rotation with any existing encrypted data and sessions. Set CLOUDINARY_CLOUD_NAME to the account used by CLOUDINARY_URL.
+
+Configure a persistent matching VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY plus VAPID_SUBJECT (a monitored mailto address or HTTPS URL). The authenticated push/key endpoint returns only the public key. Enable push once per browser in Settings. On iOS install the site on the Home Screen first. Visible tabs receive in-app alerts and hidden or closed tabs use Web Push. Allow notifications and enable messages in Settings.
+
+Use HTTPS for microphone and camera access. Calls use authenticated POST requests and Pusher private user channels. For networks that block direct WebRTC connections configure TURN_URL and TURN_SECRET on the server using a coturn shared authentication secret. Each authenticated client receives temporary relay credentials. Leave both unset to use STUN only.
+
+After deploying the backend and frontend, sign into separate browsers as two users. Send a direct message with the second tab open, then hidden. Verify the bell and the system notification separately. Record and play a voice note after reopening the thread. Answer a call, verify two-way audio, then hang up and verify camera and microphone access stop.

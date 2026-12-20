@@ -30,7 +30,7 @@ class Activity extends Notification
         $notice = new self(['type' => $type, 'title' => 'VibeChat', 'body' => "$name $verb", 'avatar' => $anonymous ? null : $actor->avatar_url, 'name' => $name, 'url' => $url, 'icon' => '/icon-192.png', 'tag' => $type.'-'.$url]);
         $notice->id = (string) \Str::uuid();
         $recipient->notify($notice);
-        event(new NotificationCreated($recipient->id, $notice->id));
+        rescue(fn () => event(new NotificationCreated($recipient->id, $notice->id)));
         SendPush::dispatch($recipient->id, $notice->id);
     }
 

@@ -9,7 +9,7 @@ services:
       - key: APP_DEBUG
         value: "false"
       - key: APP_KEY
-        value: base64:pKDb3xXy3F4Prh+cTDaiSn8p3dEjosN5SpJEbUj98j0=
+        sync: false
       - key: DB_CONNECTION
         value: pgsql
       - key: DB_HOST
@@ -21,7 +21,7 @@ services:
       - key: DB_USERNAME
         value: neondb_owner
       - key: DB_PASSWORD
-        value: npg_ct85wfbFZuEP
+        sync: false
       - key: DB_SSLMODE
         value: require
       - key: SESSION_DRIVER
@@ -31,15 +31,23 @@ services:
       - key: FILESYSTEM_DISK
         value: cloudinary
       - key: CLOUDINARY_URL
-        value: cloudinary://582813253846428:ypCSd7IA_BrE_CR4ZgwUAcGWHog@dhdnbxy8j
+        sync: false
       - key: CLOUDINARY_CLOUD_NAME
         value: dhdnbxy8j
       - key: CLOUDINARY_API_KEY
-        value: "582813253846428"
+        sync: false
       - key: CLOUDINARY_API_SECRET
-        value: ypCSd7IA_BrE_CR4ZgwUAcGWHog
+        sync: false
       - key: CLOUDINARY_PREFIX
         value: vibechat
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
       - key: BROADCAST_CONNECTION
         value: pusher
       - key: PUSHER_APP_ID
@@ -47,6 +55,6 @@ services:
       - key: PUSHER_APP_KEY
         value: a8818ca28bdabacc03b4
       - key: PUSHER_APP_SECRET
-        value: 5fd3beb3485a16e37dc8
+        sync: false
       - key: PUSHER_APP_CLUSTER
         value: ap1

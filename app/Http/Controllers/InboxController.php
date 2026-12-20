@@ -17,7 +17,12 @@ class InboxController extends Controller
 
     public function count(Request $r)
     {
-        return ['count' => $r->user()->unreadNotifications()->count()];
+        $result = ['count' => $r->user()->unreadNotifications()->count()];
+        if ($r->boolean('sync')) {
+            $result['latest_dm'] = \App\Models\DirectMessage::where('receiver_id', $r->user()->id)->max('id');
+        }
+
+        return $result;
     }
 
     public function read(Request $r, string $id)

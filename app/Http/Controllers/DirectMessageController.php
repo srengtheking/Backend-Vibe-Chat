@@ -20,6 +20,7 @@ class DirectMessageController extends Controller
         $guestId = $request->user()->id;
         $receiverId = (int) $receiverId;
 
+        $request->validate(['after_id' => 'sometimes|integer|min:0']);
         // Mark incoming messages as read
         DirectMessage::where('sender_id', $receiverId)
             ->where('receiver_id', $guestId)
@@ -27,14 +28,16 @@ class DirectMessageController extends Controller
             ->update(['is_read' => true]);
 
         $messages = DirectMessage::with(['sender', 'receiver', 'parent.sender'])
-            ->where(function ($q) use ($guestId, $receiverId) {
-                $q->where('sender_id', $guestId)->where('receiver_id', $receiverId);
+            ->where('id', '>', $request->integer('after_id'))
+            ->where(function ($thread) use ($guestId, $receiverId) {
+                $thread->where(['sender_id' => $guestId, 'receiver_id' => $receiverId])
+                    ->orWhere(['sender_id' => $receiverId, 'receiver_id' => $guestId]);
             })
-            ->orWhere(function ($q) use ($guestId, $receiverId) {
-                $q->where('sender_id', $receiverId)->where('receiver_id', $guestId);
-            })
-            ->orderByDesc('id')
-            ->take(100)->get()->reverse()->values();
+            ->orderBy('id', $request->has('after_id') ? 'asc' : 'desc')
+            ->take(100)->get();
+        if (! $request->has('after_id')) {
+            $messages = $messages->reverse()->values();
+        }
 
         return response()->json([
             'data' => $messages->map(function ($msg) {
@@ -112,17 +115,18 @@ class DirectMessageController extends Controller
         ];
 
         if ($mediaFile) {
-            $path = $mediaFile->store('vibechat/direct_messages', config('filesystems.media'));
-            $data['media_path'] = $path;
 
             $mime = $mediaFile->getClientMimeType();
-            if (str_contains($mime, 'video')) {
+            if ($request->media_type === 'voice' && preg_match('~^(audio/|video/(webm|mp4)|application/octet-stream)~', $mime)) {
+                $data['media_type'] = 'voice';
+            } elseif (str_contains($mime, 'video')) {
                 $data['media_type'] = 'video';
             } elseif (str_contains($mime, 'audio') || str_contains($mime, 'octet-stream') || str_contains($mime, 'webm')) {
                 $data['media_type'] = 'voice';
             } else {
                 $data['media_type'] = 'image';
             }
+            $data['media_path'] = \App\Support\ChatMedia::store($mediaFile, 'vibechat/direct_messages', $data['media_type']);
         }
 
         if ($request->reply_to_id) {
@@ -133,8 +137,8 @@ class DirectMessageController extends Controller
         $message = DirectMessage::create($data);
         $message->load(['sender', 'receiver']);
 
-        Activity::send($guest, $message->receiver, 'messages', 'sent you a message', '/chat?dm='.$guest->id);
-        broadcast(new DirectMessageSent($message))->toOthers();
+        rescue(fn () => Activity::send($guest, $message->receiver, 'messages', 'sent you a message', '/chat?dm='.$guest->id));
+        rescue(fn () => event(new DirectMessageSent($message)));
 
         return response()->json([
             'data' => [

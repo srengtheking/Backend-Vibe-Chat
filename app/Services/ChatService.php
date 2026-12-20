@@ -52,7 +52,7 @@ class ChatService
         $data['guest_id'] = $guest->id;
 
         if ($mediaFile) {
-            $path = $mediaFile->store('vibechat/chat', config('filesystems.media'));
+            $path = \App\Support\ChatMedia::store($mediaFile, 'vibechat/chat', $data['media_type'] ?? null);
             $data['media_path'] = $path;
 
             if (! isset($data['media_type'])) {
@@ -72,9 +72,9 @@ class ChatService
         $message = $this->chatRepository->create($data);
 
         if ($message->group_chat_id) {
-            NotifyGroup::dispatch($message->id);
+            rescue(fn () => NotifyGroup::dispatch($message->id));
         }
-        broadcast(new ChatMessageSent($message))->toOthers();
+        rescue(fn () => event(new ChatMessageSent($message)));
 
         return $message;
     }

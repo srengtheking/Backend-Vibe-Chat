@@ -36,6 +36,29 @@ class SocialTest extends TestCase
         return Guest::create(['nickname' => $name, 'username' => $name, 'guest_token' => (string) \Str::uuid()]);
     }
 
+    public function test_reactions_survive_notification_and_feed_broadcast_failures(): void
+    {
+        $author = $this->user('author');
+        $reader = $this->user('reader');
+        $post = Post::create(['guest_id' => $author->id, 'content' => 'A post']);
+        Sanctum::actingAs($reader);
+        $attempts = 0;
+        Event::listen(NotificationCreated::class, function () {
+            throw new \RuntimeException('Notification channel unavailable');
+        });
+        Event::listen(ReactionChanged::class, function () use (&$attempts) {
+            $attempts++;
+            throw new \RuntimeException('Feed channel unavailable');
+        });
+        foreach (['Like', 'Love', null] as $reaction) {
+            $this->postJson("/api/posts/$post->id/like", ['reaction' => $reaction])
+                ->assertOk()->assertJsonPath('data.reaction', $reaction)
+                ->assertJsonPath('data.likes_count', $reaction ? 1 : 0);
+            $this->getJson("/api/posts/$post->id")->assertOk()->assertJsonPath('data.reaction', $reaction);
+        }
+        $this->assertSame(3, $attempts);
+    }
+
     public function test_feed_privacy_reactions_and_inbox()
     {
         Event::fake([PostCreated::class, PostUpdated::class, PostDeleted::class, ReactionChanged::class, NotificationCreated::class]);
@@ -64,6 +87,51 @@ class SocialTest extends TestCase
         foreach ([PostCreated::class, PostUpdated::class, PostDeleted::class, ReactionChanged::class, NotificationCreated::class] as $class) {
             Event::assertDispatched($class);
         }
+    }
+
+    public function test_authenticated_call_signals_and_push_configuration(): void
+    {
+        Event::fake([\App\Events\CallSignal::class]);
+        $a = $this->user('caller');
+        $b = $this->user('callee');
+        $url = "/api/calls/$b->id";
+        $payload = ['id' => (string) \Str::uuid(), 'type' => 'voice', 'kind' => 'offer', 'sdp' => 'v=0', 'from' => 1000];
+        $this->postJson($url, $payload)->assertUnauthorized();
+        Sanctum::actingAs($a);
+        $this->postJson("/api/calls/$a->id", $payload)->assertUnprocessable();
+        $this->postJson($url, ['kind' => 'bad'] + $payload)->assertUnprocessable();
+        $this->postJson($url, $payload)->assertNoContent();
+        Event::assertDispatched(\App\Events\CallSignal::class, fn ($e) => $e->broadcastWith()['from'] === $a->id && $e->broadcastOn()[0]->name === "private-user.$b->id");
+        config(['services.vapid.publicKey' => 'public', 'services.vapid.privateKey' => 'private']);
+        $this->getJson('/api/push/key')->assertExactJson(['key' => 'public']);
+    }
+
+    public function test_voice_notes_and_incremental_message_delivery(): void
+    {
+        Event::fake([DirectMessageSent::class, ChatMessageSent::class, NotificationCreated::class]);
+        \Storage::fake('public');
+        config(['filesystems.media' => 'public']);
+        $a = $this->user('speaker');
+        $b = $this->user('listener');
+        Sanctum::actingAs($a);
+        $voice = fn () => ['media' => UploadedFile::fake()->create('note.webm', 10, 'audio/webm'), 'media_type' => 'voice'];
+        $this->postJson('/api/messages', $voice())->assertSuccessful()->assertJsonPath('data.media_type', 'voice');
+        $this->getJson('/api/messages?after_id=0')->assertOk()->assertJsonCount(1, 'data');
+        $id = $this->postJson('/api/direct-messages', ['receiver_id' => $b->id] + $voice())->assertSuccessful()->assertJsonPath('data.media_type', 'voice')->json('data.id');
+        Sanctum::actingAs($b);
+        $this->getJson('/api/notifications/unread-count?sync=1')->assertJsonPath('latest_dm', $id);
+        $this->getJson("/api/direct-messages/$a->id?after_id=0")->assertJsonPath('data.0.id', $id);
+        $this->getJson("/api/direct-messages/$a->id?after_id=$id")->assertJsonCount(0, 'data');
+        Event::assertDispatched(DirectMessageSent::class);
+        Event::assertDispatched(ChatMessageSent::class);
+        Event::assertDispatched(NotificationCreated::class);
+    }
+
+    public function test_cloudinary_voice_and_video_use_playable_urls(): void
+    {
+        config(['filesystems.media' => 'cloudinary', 'filesystems.disks.cloudinary.cloud' => 'sample', 'cloudinary.cloud_url' => 'cloudinary://key:secret@sample']);
+        $this->assertSame('https://res.cloudinary.com/sample/video/upload/vibechat/chat/clip.mp3', \App\Support\ChatMedia::url('vibechat/chat/clip.webm', 'voice'));
+        $this->assertSame('https://res.cloudinary.com/sample/video/upload/vibechat/chat/clip.mp4', \App\Support\ChatMedia::url('vibechat/chat/clip.mp4', 'video'));
     }
 
     public function test_threads()

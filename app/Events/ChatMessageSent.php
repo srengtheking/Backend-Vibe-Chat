@@ -8,7 +8,7 @@ use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Storage;
+use App\Support\ChatMedia;
 use Illuminate\Support\Str;
 
 class ChatMessageSent implements ShouldBroadcast
@@ -73,7 +73,7 @@ class ChatMessageSent implements ShouldBroadcast
             'group_chat_id' => $this->message->group_chat_id,
             'reply_to_id' => $this->message->reply_to_id,
             'reply_to' => $replyToPayload,
-            'media_url' => $this->message->media_path ? Storage::disk(config('filesystems.media'))->url($this->message->media_path) : null,
+            'media_url' => ChatMedia::url($this->message->media_path, $this->message->media_type),
             'media_type' => $this->message->media_type,
             'pinned_at' => $this->message->pinned_at?->toIso8601String(),
             'edited_at' => $this->message->edited_at?->toIso8601String(),

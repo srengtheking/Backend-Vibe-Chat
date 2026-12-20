@@ -36,6 +36,16 @@ class ChatMessageController extends Controller
             }
         }
 
+        if ($request->has('after_id')) {
+            $request->validate(['after_id' => 'required|integer|min:0']);
+            $messages = ChatMessage::with(['guest', 'replyTo.guest'])
+                ->where('group_chat_id', $groupChatId ?: null)
+                ->where('id', '>', $request->integer('after_id'))
+                ->orderBy('id')->limit(100)->get();
+
+            return ChatMessageResource::collection($messages);
+        }
+
         $messages = $this->chatService->getRecentMessages($limit, $groupChatId ? (int) $groupChatId : null);
 
         return ChatMessageResource::collection($messages);

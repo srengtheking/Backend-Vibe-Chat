@@ -2,6 +2,7 @@
 
 return [
     'admin_key' => env('ADMIN_SECRET_KEY'),
+    'turn' => ['url' => env('TURN_URL'), 'secret' => env('TURN_SECRET')],
     'vapid' => ['subject' => env('VAPID_SUBJECT'), 'publicKey' => env('VAPID_PUBLIC_KEY'), 'privateKey' => env('VAPID_PRIVATE_KEY')],
 
     /*
